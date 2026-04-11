@@ -94,7 +94,20 @@ func dumpStringsSliceToFile(repos []string, filePath string) {
 
 func addNewSliceElementsToFile(filePath string, newRepos []string) {
 	existingRepos := parseFileLinesToSlice(filePath)
-	repos := joinSlices(newRepos, existingRepos)
+	// normalize new repo paths before joining
+	var normalized []string
+	for _, r := range newRepos {
+		if strings.TrimSpace(r) == "" {
+			continue
+		}
+		if abs, err := filepath.Abs(r); err == nil {
+			normalized = append(normalized, filepath.Clean(abs))
+		} else {
+			normalized = append(normalized, filepath.Clean(r))
+		}
+	}
+
+	repos := joinSlices(normalized, existingRepos)
 	dumpStringsSliceToFile(repos, filePath)
 }
 
@@ -111,7 +124,7 @@ func scan(folder string) {
 }
 
 func scanGitFolders(folders []string, folder string) []string {
-	folder = strings.TrimSuffix(folder, "/")
+	folder = filepath.Clean(folder)
 
 	f, err := os.Open(folder)
 	if err != nil {
