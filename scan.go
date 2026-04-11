@@ -25,7 +25,7 @@ func getDotFilePath() string {
 
 // Open the file present at the given path
 func openFile(path string) *os.File {
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_RDWR, 0755)
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_RDWR, 0644)
 
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -79,7 +79,7 @@ func joinSlices(new []string, existing []string) []string {
 
 func dumpStringsSliceToFile(repos []string, filePath string) {
 	content := strings.Join(repos, "\n")
-	ioutil.WriteFile(filePath, []byte(content), 0755)
+	ioutil.WriteFile(filePath, []byte(content), 0644)
 }
 
 func addNewSliceElementsToFile(filePath string, newRepos []string) {
