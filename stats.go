@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"sort"
 	"time"
 
@@ -42,15 +43,18 @@ func countDaysSinceDate(date time.Time) int {
 func fillCommits(email string, path string, commits map[int]int) map[int]int {
 	repo, err := git.PlainOpen(path)
 	if err != nil {
-		panic(err)
+		log.Printf("skipping %s: cannot open git repository: %v", path, err)
+		return commits
 	}
 	ref, err := repo.Head()
 	if err != nil {
-		panic(err)
+		log.Printf("skipping %s: cannot get HEAD: %v", path, err)
+		return commits
 	}
 	iterator, err := repo.Log(&git.LogOptions{From: ref.Hash()})
 	if err != nil {
-		panic(err)
+		log.Printf("skipping %s: cannot get log: %v", path, err)
+		return commits
 	}
 	offset := calcOffset()
 	err = iterator.ForEach(func(c *object.Commit) error {
@@ -67,7 +71,7 @@ func fillCommits(email string, path string, commits map[int]int) map[int]int {
 		return nil
 	})
 	if err != nil {
-		panic(err)
+		log.Printf("error iterating commits for %s: %v", path, err)
 	}
 
 	return commits

@@ -8,42 +8,50 @@ import (
 	"log"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strings"
 )
 
 // Get the dotfile for repo list
 func getDotFilePath() string {
-	user, err := user.Current()
-
-	if err != nil {
-		log.Fatal(err)
+	usr, err := user.Current()
+	if err == nil {
+		return filepath.Join(usr.HomeDir, ".gogitlocalstats")
 	}
-	dotFile := user.HomeDir + "/.gogitlocalstats"
 
-	return dotFile
+	// fallback to environment variables if user.Current() fails
+	home := os.Getenv("HOME")
+	if home == "" {
+		home = os.Getenv("USERPROFILE")
+	}
+	if home != "" {
+		return filepath.Join(home, ".gogitlocalstats")
+	}
+
+	// final fallback: current directory
+	if cwd, err := os.Getwd(); err == nil {
+		return filepath.Join(cwd, ".gogitlocalstats")
+	}
+
+	return ".gogitlocalstats"
 }
 
 // Open the file present at the given path
 func openFile(path string) *os.File {
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_RDWR, 0644)
-
+	// use O_CREATE so the file is created if it does not exist
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_RDWR|os.O_CREATE, 0644)
 	if err != nil {
-		if os.IsNotExist(err) {
-			_, err = os.Create(path)
-
-			if err != nil {
-				panic(err)
-			}
-		} else {
-			panic(err)
-		}
+		log.Printf("error opening or creating file %s: %v", path, err)
+		return nil
 	}
-
 	return file
 }
 
 func parseFileLinesToSlice(filePath string) []string {
 	f := openFile(filePath)
+	if f == nil {
+		return []string{}
+	}
 	defer f.Close()
 
 	var lines []string
@@ -53,7 +61,7 @@ func parseFileLinesToSlice(filePath string) []string {
 	}
 	if err := scanner.Err(); err != nil {
 		if err != io.EOF {
-			panic(err)
+			log.Printf("error reading %s: %v", filePath, err)
 		}
 	}
 	return lines
@@ -79,7 +87,9 @@ func joinSlices(new []string, existing []string) []string {
 
 func dumpStringsSliceToFile(repos []string, filePath string) {
 	content := strings.Join(repos, "\n")
-	ioutil.WriteFile(filePath, []byte(content), 0644)
+	if err := ioutil.WriteFile(filePath, []byte(content), 0644); err != nil {
+		log.Printf("error writing to %s: %v", filePath, err)
+	}
 }
 
 func addNewSliceElementsToFile(filePath string, newRepos []string) {
@@ -105,21 +115,23 @@ func scanGitFolders(folders []string, folder string) []string {
 
 	f, err := os.Open(folder)
 	if err != nil {
-		log.Fatal(err)
+		log.Printf("cannot open folder %s: %v", folder, err)
+		return folders
 	}
 	files, err := f.Readdir(-1)
 	f.Close()
 	if err != nil {
-		log.Fatal(err)
+		log.Printf("error reading folder %s: %v", folder, err)
+		return folders
 	}
 
 	var path string
 
 	for _, file := range files {
 		if file.IsDir() {
-			path = folder + "/" + file.Name()
+			path = filepath.Join(folder, file.Name())
 			if file.Name() == ".git" {
-				path = strings.TrimSuffix(path, "/.git")
+				path = strings.TrimSuffix(path, string(os.PathSeparator)+".git")
 				fmt.Println(path)
 				folders = append(folders, path)
 				continue
